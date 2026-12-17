@@ -117,5 +117,6 @@ export interface JoinSweepstakeRequest {
 export interface AddManualParticipationRequest {
   email: string
   quotaCount?: number
+  allowExceedQuotas?: boolean
   suggestedNumbers?: number[]
 }

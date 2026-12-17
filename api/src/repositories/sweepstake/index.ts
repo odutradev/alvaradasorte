@@ -40,7 +40,7 @@ const sweepstakeRepository = {
   reserveQuotas: async (
     id: string,
     count: number,
-    options?: { ignorePurchaseLimit?: boolean }
+    options?: { ignorePurchaseLimit?: boolean; ignoreQuotaLimit?: boolean }
   ): Promise<{
     success: boolean
     reason?: 'not_found' | 'insufficient_quotas' | 'already_closed'
@@ -71,7 +71,7 @@ const sweepstakeRepository = {
       const remaining = available - currentFilled
       calculatedRemaining = remaining
 
-      if (count > remaining) {
+      if (!options?.ignoreQuotaLimit && count > remaining) {
         failureReason = 'insufficient_quotas'
         return undefined
       }

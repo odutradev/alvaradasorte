@@ -141,6 +141,7 @@ export const sweepstakeParamsSchema = z.object({
 export const addManualParticipationBodySchema = z.object({
   email: z.string().email().openapi({ example: 'usuario@exemplo.com' }),
   quotaCount: z.number().int().min(1).optional().default(1).openapi({ example: 1 }),
+  allowExceedQuotas: z.boolean().optional().default(false).openapi({ example: false }),
   suggestedNumbers: z.preprocess(parseSuggestedNumbers, z.array(z.number().int().min(1)).optional()).openapi({ example: [7, 14] })
 }).openapi('AddManualParticipationBody')
 

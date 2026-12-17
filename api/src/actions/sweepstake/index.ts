@@ -614,17 +614,20 @@ export const addManualParticipation = defineAction(
       }
 
       const reservation = await sweepstakeRepository.reserveQuotas(params.id, requestedQuotaCount, {
-        ignorePurchaseLimit: true
+        ignorePurchaseLimit: true,
+        ignoreQuotaLimit: data.allowExceedQuotas
       })
       if (!reservation.success) {
         if (reservation.reason === 'not_found') {
           return manageError({ code: 'not_found' })
         }
         if (reservation.remainingQuotas !== undefined && reservation.remainingQuotas <= 0) {
-          return manageError({ code: 'bad_request', details: 'Cotas esgotadas para este bolão' })
+          return manageError({ code: 'quotas_exceeded', details: 'Cotas esgotadas para este bolão' })
         }
-        return manageError({ code: 'bad_request', details: `Apenas ${reservation.remainingQuotas ?? 0} cota(s) disponível(is)` })
+        return manageError({ code: 'quotas_exceeded', details: `Apenas ${reservation.remainingQuotas ?? 0} cota(s) disponível(is)` })
       }
+
+      const exceededQuotas = (reservation.remainingQuotas ?? 0) < 0
 
       const now = Date.now()
       const recentDuplicate = participations.find((p) => {
@@ -662,11 +665,11 @@ export const addManualParticipation = defineAction(
         level: 'info',
         action: 'MANUAL_PARTICIPATION_ADD',
         title: 'Participação manual adicionada',
-        description: `Admin inseriu participação de ${payload.userName} (${requestedQuotaCount} cota(s)) no bolão "${sweepstake.title}"`,
+        description: `Admin inseriu participação de ${payload.userName} (${requestedQuotaCount} cota(s)) no bolão "${sweepstake.title}"${exceededQuotas ? ', acima do limite de cotas' : ''}`,
         userId: ids.userId,
         targetId: params.id,
         targetName: sweepstake.title,
-        details: { participantUserId: user.id, quotaCount: requestedQuotaCount, email: data.email }
+        details: { participantUserId: user.id, quotaCount: requestedQuotaCount, email: data.email, exceededQuotas }
       })
 
       return participation
@@ -748,7 +751,7 @@ export const updateParticipation = defineAction(
         const quotaDiff = data.quotaCount - participation.quotaCount
         const newTotalQuotas = currentFilledQuotas + quotaDiff
 
-        if (newTotalQuotas > sweepstake.availableQuotas) {
+        if (quotaDiff > 0 && newTotalQuotas > sweepstake.availableQuotas) {
           const maxAllowed = sweepstake.availableQuotas - (currentFilledQuotas - participation.quotaCount)
           return manageError({ code: 'bad_request', details: `Apenas ${maxAllowed} cota(s) disponível(is) para esta alteração` })
         }

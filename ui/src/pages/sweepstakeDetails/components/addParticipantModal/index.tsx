@@ -38,13 +38,21 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
   const [quotaCount, setQuotaCount] = useState(1)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [hasExceededQuotas, setHasExceededQuotas] = useState(false)
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
+
+  const clearError = () => {
+    setErrorMessage(null)
+    setHasExceededQuotas(false)
+  }
 
   const handleClose = () => {
+    setIsConfirmOpen(false)
     setSelectedUser(null)
     setSearchQuery('')
     setOptions([])
     setQuotaCount(1)
-    setErrorMessage(null)
+    clearError()
     onClose()
   }
 
@@ -53,7 +61,8 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
       setSelectedUser(null)
       setSearchQuery('')
       setOptions([])
-      setErrorMessage(null)
+      clearError()
+      setIsConfirmOpen(false)
       setQuotaCount(1)
       return
     }
@@ -89,7 +98,12 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
 
   const handleSelectUser = (user: User) => {
     setSelectedUser(user)
-    setErrorMessage(null)
+    clearError()
+  }
+
+  const handleQuotaChange = (value: number) => {
+    setQuotaCount(Math.max(1, value))
+    clearError()
   }
 
   const handleKeyDownSearch = (e: React.KeyboardEvent) => {
@@ -99,7 +113,7 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
     }
   }
 
-  const handleSubmit = async () => {
+  const submitParticipation = async (allowExceedQuotas: boolean) => {
     if (!selectedUser?.email) return
 
     setErrorMessage(null)
@@ -110,7 +124,8 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
         action: async () => {
           return await addManualParticipation(sweepstakeId, {
             email: selectedUser.email.trim(),
-            quotaCount: Number(quotaCount) || 1
+            quotaCount: Number(quotaCount) || 1,
+            allowExceedQuotas
           })
         },
         callback: () => {
@@ -119,11 +134,21 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
         }
       })
     } catch (error: unknown) {
-      const details = (error as { response?: { data?: { details?: string } } })?.response?.data?.details
-      setErrorMessage(details || 'Ocorreu um erro ao adicionar o participante.')
+      const response = (error as { response?: { status?: number; data?: { details?: string } } })?.response
+      setErrorMessage(response?.data?.details || 'Ocorreu um erro ao adicionar o participante.')
+      setHasExceededQuotas(response?.status === 409)
     }
 
+    setIsConfirmOpen(false)
     setIsSubmitting(false)
+  }
+
+  const handleSubmit = () => {
+    if (hasExceededQuotas) {
+      setIsConfirmOpen(true)
+      return
+    }
+    submitParticipation(false)
   }
 
   return (
@@ -142,7 +167,7 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
           <Button
             onClick={handleSubmit}
             variant="contained"
-            color="primary"
+            color={hasExceededQuotas ? 'error' : 'primary'}
             disabled={!selectedUser || isSubmitting}
             sx={{ minWidth: 160 }}
           >
@@ -319,7 +344,7 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
 
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1 }}>
                 <IconButton
-                  onClick={() => setQuotaCount((prev) => Math.max(1, prev - 1))}
+                  onClick={() => handleQuotaChange(quotaCount - 1)}
                   disabled={quotaCount <= 1 || isSubmitting}
                   sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}
                 >
@@ -329,7 +354,7 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
                 <TextField
                   type="number"
                   value={quotaCount}
-                  onChange={(e) => setQuotaCount(Math.max(1, Number(e.target.value)))}
+                  onChange={(e) => handleQuotaChange(Number(e.target.value))}
                   size="small"
                   inputProps={{
                     min: 1,
@@ -339,7 +364,7 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
                 />
 
                 <IconButton
-                  onClick={() => setQuotaCount((prev) => prev + 1)}
+                  onClick={() => handleQuotaChange(quotaCount + 1)}
                   disabled={isSubmitting}
                   sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}
                 >
@@ -349,6 +374,34 @@ const AddParticipantModal = ({ open, sweepstakeId, onClose, onSuccess }: AddPart
             </QuotaSection>
           </>
         )}
+
+        <Modal
+          open={open && isConfirmOpen}
+          onClose={() => !isSubmitting && setIsConfirmOpen(false)}
+          maxWidth="xs"
+          title="Ultrapassar limite de cotas?"
+          actions={
+            <>
+              <Button onClick={() => setIsConfirmOpen(false)} color="inherit" disabled={isSubmitting}>
+                Cancelar
+              </Button>
+              <Button
+                onClick={() => submitParticipation(true)}
+                variant="contained"
+                color="error"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? 'Adicionando...' : 'Adicionar mesmo assim'}
+              </Button>
+            </>
+          }
+        >
+          <Typography variant="body1">
+            Este bolão não tem cotas suficientes. Deseja mesmo adicionar{' '}
+            <strong>{selectedUser?.fullName || selectedUser?.name || selectedUser?.email}</strong> com{' '}
+            <strong>{quotaCount} cota(s)</strong>, ultrapassando o número de cotas do bolão?
+          </Typography>
+        </Modal>
     </Modal>
   )
 }

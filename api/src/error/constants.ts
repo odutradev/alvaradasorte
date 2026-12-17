@@ -8,6 +8,7 @@ export const ResponseErrors = {
   bad_request: { message: 'Requisição malformada', statusCode: 400 },
   not_found: { message: 'Recurso não encontrado', statusCode: 404 },
   conflict: { message: 'Conflito de dados', statusCode: 409 },
+  quotas_exceeded: { message: 'Cotas insuficientes no bolão', statusCode: 409 },
   no_token: { message: 'Token de autenticação não fornecido', statusCode: 401 },
   token_is_not_valid: { message: 'Token de autenticação inválido ou expirado', statusCode: 401 },
   no_credentials_send: { message: 'Credenciais não enviadas na requisição', statusCode: 400 },
